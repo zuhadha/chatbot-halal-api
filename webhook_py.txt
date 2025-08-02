@@ -1,0 +1,39 @@
+from flask import Flask, request
+from twilio.twiml.messaging_response import MessagingResponse
+import requests
+
+app = Flask(__name__)
+
+PREDICT_API = "http://localhost:5001/predict"  # ganti jika sudah deploy (ngrok/domain)
+
+@app.route("/webhook", methods=["POST"])
+def whatsapp_webhook():
+    incoming_msg = request.values.get("Body", "").strip()
+    resp = MessagingResponse()
+    msg = resp.message()
+
+    try:
+        response = requests.post(PREDICT_API, json={"text": incoming_msg})
+        if response.status_code == 200:
+            data = response.json()
+            produk = data.get("produk", "–")
+            bahan = data.get("bahan", "–")
+            penyajian = data.get("penyajian", "–")
+            kbli = data.get("kbli", "–")
+
+            reply = (
+                f"📦 Produk: {produk}\n"
+                f"🥣 Bahan: {bahan}\n"
+                f"🍱 Penyajian: {penyajian}\n"
+                f"📑 Kode KBLI: {kbli}"
+            )
+        else:
+            reply = "Maaf, saya tidak dapat memproses pertanyaanmu 😥"
+    except Exception as e:
+        reply = f"Terjadi kesalahan teknis: {str(e)}"
+
+    msg.body(reply)
+    return str(resp)
+
+if __name__ == "__main__":
+    app.run(port=5001)
